@@ -16,6 +16,7 @@ public class JoyConController : MonoBehaviour
     public bool pointingDown;
 
     private bool previousState;
+    [SerializeField] private BoxNourriture boxNourritureScript;
 
     void Start()
     {
@@ -47,11 +48,13 @@ public class JoyConController : MonoBehaviour
         if (pointingDown && !previousState)
         {
             Debug.Log("JOYCON POINTE VERS LE BAS !");
-        }
+            boxNourritureScript.SetDoitVerser(true);}
+
 
         if (!pointingDown && previousState)
         {
             Debug.Log("JOYCON N'EST PLUS VERS LE BAS");
+            boxNourritureScript.SetDoitVerser(false);
         }
 
         previousState = pointingDown;

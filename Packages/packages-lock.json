@@ -1,13 +1,12 @@
 {
   "dependencies": {
     "com.iam1337.extosc": {
-      "version": "https://github.com/Iam1337/extOSC.git#upm",
+      "version": "file:com.iam1337.extosc",
       "depth": 0,
-      "source": "git",
+      "source": "embedded",
       "dependencies": {
         "com.unity.ugui": "1.0.0"
-      },
-      "hash": "852e5b5290be522308a70657e82c7147a99a65ab"
+      }
     },
     "com.tuatmcc.unityjoycon": {
       "version": "https://github.com/tuatmcc/UnityJoyCon.git?path=Packages/com.tuatmcc.unityjoycon#v0.2.1",
