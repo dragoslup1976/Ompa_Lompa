@@ -1,29 +1,36 @@
 using UnityEngine;
 
-
-/// Si la boîte est inclinée au-delà de pourAngle,
-/// les particules démarrent ; sinon elles s'arrêtent.
-/// Le script ne modifie jamais la rotation de la boîte, il la lit seulement.
-
+/// Si la boîte est inclinée, les particules et le son démarrent ; sinon ils s'arrêtent.
+[RequireComponent(typeof(AudioSource))]
 public class BoxNourriture : MonoBehaviour
 {
     [Tooltip("Ton système de particules. Désactive 'Play On Awake' dessus")]
     public ParticleSystem particules;
 
+    AudioSource son;
     bool enCours;
+    bool doitVerser = false;
 
-    bool doitVerser = false;  
+    void Awake()
+    {
+        son = GetComponent<AudioSource>();
+    }
 
     void Update()
     {
-       
         if (doitVerser == enCours) return;
         enCours = doitVerser;
 
-        if (particules == null) return;
-
-        if (enCours) particules.Play();
-        else particules.Stop(true, ParticleSystemStopBehavior.StopEmitting);
+        if (enCours)
+        {
+            if (particules != null) particules.Play();
+            son.Play();
+        }
+        else
+        {
+            if (particules != null) particules.Stop(true, ParticleSystemStopBehavior.StopEmitting);
+            son.Stop();
+        }
     }
 
     public void SetDoitVerser(bool doitVerser)
