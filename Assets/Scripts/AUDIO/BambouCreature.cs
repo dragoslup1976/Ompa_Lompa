@@ -130,6 +130,10 @@ namespace OmpaLompa.Audio
         [Header("Nourriture")]
         [Tooltip("Secondes entre le moment où on le nourrit et le moment où il n'a plus peur.")]
         [SerializeField, Min(0f)] float delaiNourriture = 2f;
+        [Tooltip("Quad avec l'animation jouée quand on le nourrit (avec son VideoPlayer, et un AudioSource si elle a un son). Vide = pas d'animation.")]
+        [SerializeField] Renderer animationNourriture;
+        [Tooltip("Coché : le repas dure exactement la longueur du clip (le 'Delai Nourriture' est alors ignoré). Décoché : on utilise 'Delai Nourriture'.")]
+        [SerializeField] bool dureeEgaleAuClip = true;
 
         [Header("Auto walk (wanders left and right by itself)")]
         [SerializeField] bool autoWalk = true;
@@ -582,11 +586,30 @@ namespace OmpaLompa.Audio
         public void Nourrir()
         {
             if (!Application.isPlaying || !aPeur || finRepas >= 0f) return;   // un 2e appel ne relance pas le délai
-            finRepas = Time.time + delaiNourriture;
+            finRepas = Time.time + DureeRepas();
+
+            if (animationNourriture != null)
+            {
+                SetVisual(animationNourriture);                // montre l'animation du repas, depuis son début
+                var vp = PlayerOf(animationNourriture);
+                if (vp != null) { vp.playbackSpeed = 1f; vp.Play(); }
+                PlaySound(animationNourriture);                // son du repas (AudioSource du quad)
+            }
+        }
+
+        float DureeRepas()
+        {
+            if (animationNourriture != null && dureeEgaleAuClip)
+            {
+                var vp = PlayerOf(animationNourriture);
+                if (vp != null && vp.isPrepared && vp.length > 0.01) return (float)vp.length;
+            }
+            return delaiNourriture;   // clip pas prêt, ou durée manuelle
         }
 
         void Calmer()
         {
+            StopSound(animationNourriture);   // coupe le son du repas
             finRepas = -1f;
             aPeur = false;
             pitchPending = false;
@@ -802,6 +825,7 @@ namespace OmpaLompa.Audio
         void SetVisual(Renderer anim)
         {
             if (walkQuad != null) walkQuad.enabled = anim == null;
+            ShowOnly(animationNourriture, anim);   // l'animation du repas est cachée sauf pendant le repas
             foreach (var r in reactions)
             {
                 if (r == null) continue;

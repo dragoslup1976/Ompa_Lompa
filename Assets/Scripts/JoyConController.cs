@@ -17,7 +17,7 @@ public class JoyConController : MonoBehaviour
 
     private bool previousState;
     [SerializeField] private BoxNourriture boxNourritureScript;
-    [SerializeField] OmpaLompa.Audio.BambouCreature bambou;
+    [SerializeField] OmpaLompa.Audio.BambouCreature bambou, plant;
 
     void Start()
     {
@@ -49,7 +49,7 @@ public class JoyConController : MonoBehaviour
         if (pointingDown && !previousState)
         {
             Debug.Log("JOYCON POINTE VERS LE BAS !");
-            if (bambou != null) bambou.Nourrir();
+            if (bambou != null) bambou.Nourrir(); plant.Nourrir();
             boxNourritureScript.SetDoitVerser(true);}
 
 
