@@ -36,6 +36,18 @@ namespace OmpaLompa.Audio
             Lift     // rises with the blow intensity and STAYS up while you keep blowing (use with "While Blowing")
         }
 
+        /// <summary>Une phase de transition : un clip mp4 (quad) joué une fois, avant ou après une réaction.</summary>
+        [System.Serializable]
+        public class Phase
+        {
+            [Tooltip("Quad avec l'animation de cette phase (avec son VideoPlayer, et un AudioSource si elle a un son).")]
+            public Renderer animation;
+            [Tooltip("Coché : la phase dure exactement la longueur du clip mp4 (recommandé). Décoché : on utilise 'Duration'.")]
+            public bool useClipLength = true;
+            [Tooltip("Durée en secondes, utilisée seulement si 'Use Clip Length' est décoché.")]
+            [Min(0.05f)] public float duration = 0.5f;
+        }
+
         [System.Serializable]
         public class Reaction
         {
@@ -43,6 +55,14 @@ namespace OmpaLompa.Audio
             public Trigger trigger = Trigger.AnyShout;
             [Tooltip("Quad with the animation to show. Leave empty to keep the walk animation.")]
             public Renderer animation;
+            [Tooltip("Coché : cette réaction fait PEUR. Le personnage reste effrayé (aucune autre réaction, pas de saut, pas de marche) jusqu'à ce qu'on le nourrisse.")]
+            public bool faitPeur = false;
+            [Tooltip("Son joué une fois au démarrage de la réaction, même sans animation (ex. son de surprise pour la peur et le saut).")]
+            public AudioClip son;
+            [Tooltip("Coché (blush) : lancée UNIQUEMENT quand le Joy-Con est incliné et que le bambou est droit. La voix et le souffle ne la lancent jamais ; le Trigger est ignoré (ne pas mettre 'While Blowing').")]
+            public bool quandOnVerse = false;
+            [Tooltip("Secondes pendant lesquelles le personnage reste dans sa pose APRÈS la fin de l'animation, avant de revenir à la marche.")]
+            [Min(0f)] public float delaiApresAnimation = 0f;
             public Move movement = Move.None;
             [Tooltip("Direction of the movement. (0,0,0) = default: up for Jump, right for the others.")]
             public Vector3 direction = Vector3.zero;
@@ -56,6 +76,12 @@ namespace OmpaLompa.Audio
             public bool scaleWithVoice = true;
             [Tooltip("Blowing only: the animation plays faster the harder you blow.")]
             public bool speedFollowsIntensity = true;
+            [Tooltip("Souffle uniquement : quand on arrête de souffler, le personnage reste en haut (animation + hauteur) jusqu'à ce qu'une autre réaction démarre.")]
+            public bool stayAfterBlow = false;
+            [Tooltip("Phases jouées AVANT l'animation principale, dans l'ordre (ex. de l'état initial vers le bambou droit). Le mouvement et la durée de la réaction ne démarrent qu'après.")]
+            public Phase[] introPhases;
+            [Tooltip("Phases jouées APRÈS la fin de la réaction, dans l'ordre, avant de revenir à la marche (ex. du bambou droit vers l'état initial). Pas jouées si une autre réaction prend le relais.")]
+            public Phase[] outroPhases;
 
             public static AnimationCurve DefaultBump() => new AnimationCurve(
                 new Keyframe(0f, 0f, 0f, 0f), new Keyframe(0.5f, 1f, 0f, 0f), new Keyframe(1f, 0f, 0f, 0f));
@@ -82,6 +108,32 @@ namespace OmpaLompa.Audio
         [SerializeField, Min(0.01f)] float liftRiseSeconds = 0.25f;
         [Tooltip("Lift: seconds to come back down when the blow gets weaker or stops (larger = floats down slowly).")]
         [SerializeField, Min(0.01f)] float liftFallSeconds = 0.6f;
+
+        [Header("Cooldown")]
+        [Tooltip("Secondes d'attente après la fin d'une réaction avant qu'une autre puisse démarrer. Les cris pendant ce délai sont ignorés ; le souffle démarre dès la fin du délai. 0 = pas de cooldown.")]
+        [SerializeField, Min(0f)] float cooldownBetweenReactions = 1f;
+
+        [Header("Sons pendant le souffle")]
+        [Tooltip("Son SoftWind, joué une fois quand l'animation de souffle démarre.")]
+        [SerializeField] AudioClip sonSoftWind;
+        [SerializeField] bool jouerSoftWind = true;
+        [SerializeField, Range(0f, 1f)] float volumeSoftWind = 1f;
+        [Tooltip("Son souffle, joué une fois quand l'animation de souffle démarre.")]
+        [SerializeField] AudioClip sonSouffle;
+        [SerializeField] bool jouerSouffle = true;
+        [SerializeField, Range(0f, 1f)] float volumeSouffle = 1f;
+        [Tooltip("Secondes minimum avant que ces deux sons puissent rejouer.")]
+        [SerializeField, Min(0f)] float cooldownSonsSouffle = 2f;
+        [Tooltip("Durée du fondu de sortie quand on arrête de souffler (secondes).")]
+        [SerializeField, Min(0.01f)] float fadeOutSonsSouffle = 0.8f;
+
+        [Header("Nourriture")]
+        [Tooltip("Secondes entre le moment où on le nourrit et le moment où il n'a plus peur.")]
+        [SerializeField, Min(0f)] float delaiNourriture = 2f;
+        [Tooltip("Quad avec l'animation jouée quand on le nourrit (avec son VideoPlayer, et un AudioSource si elle a un son). Vide = pas d'animation.")]
+        [SerializeField] Renderer animationNourriture;
+        [Tooltip("Coché : le repas dure exactement la longueur du clip (le 'Delai Nourriture' est alors ignoré). Décoché : on utilise 'Delai Nourriture'.")]
+        [SerializeField] bool dureeEgaleAuClip = true;
 
         [Header("Auto walk (wanders left and right by itself)")]
         [SerializeField] bool autoWalk = true;
@@ -140,9 +192,25 @@ namespace OmpaLompa.Audio
         Vector3 liftDir = Vector3.up;
         float sizeFactor = 1f; // movements are relative to the size of the character (2 units tall = 1)
         Reaction active;
+        bool aPeur;                           // vrai = bloqué jusqu'à ce qu'on le nourrisse
+        bool joyconIncline;                   // vrai tant que le Joy-Con est incliné (on verse)
+        AudioSource sourceReactions;          // joue les sons des réactions
+        AudioSource sourceSoftWind, sourceSouffle;
+        float prochainSonSouffle;
+        float finRepas = -1f;                 // moment où il se calme ; -1 = pas encore nourri
         float activeStart, strengthScale = 1f;
         float lastBlowTime = -999f;
         float testBlowUntil;
+        float cooldownUntil;            // pas de nouvelle réaction avant ce moment (Time.time)
+
+        // Phases de transition en cours (intro avant la réaction, ou outro après)
+        Phase[] phaseList;              // null = aucune phase en cours
+        int phaseIndex;
+        float phaseStart;
+        bool phaseIsIntro;
+        Reaction phaseOwner;
+        bool InIntro => phaseList != null && phaseIsIntro;
+        float lastBlowIntensity = 1f;   // dernière intensité réelle du souffle (pour rester en haut avec stayAfterBlow)
         bool pitchPending;
         float shoutTime;
         float lastPhase = -1f;     // walk-clip phase of the previous frame (steps), -1 = unknown
@@ -161,6 +229,10 @@ namespace OmpaLompa.Audio
             // A bigger character moves proportionally more: Strength is relative to its height.
             sizeFactor = walkQuad != null ? Mathf.Max(0.01f, walkQuad.bounds.size.y / 2f) : 1f;
             if (smoothVideo) SetupSmoothVideo();
+            sourceReactions = gameObject.AddComponent<AudioSource>();
+            sourceReactions.playOnAwake = false;
+            sourceReactions.spatialBlend = 0f;
+            CreerSonsSouffle();
             SetVisual(null);
         }
 
@@ -247,7 +319,7 @@ namespace OmpaLompa.Audio
             pitchPending = true;   // wait for the pitch; if it never comes, the fallback is used
             shoutTime = Time.time;
             Reaction r = Find(Trigger.AnyShout);
-            if (r != null) Begin(r, 1f);
+            if (r != null) TryBegin(r, 1f);
         }
 
         void OnShoutPitch(float pitchHz, float pitch01, float peakRms)
@@ -259,39 +331,73 @@ namespace OmpaLompa.Audio
             // 0.8x at the threshold, up to 1.4x for the highest pitch (low shouts: 0.8x .. 1x).
             float t = high ? Mathf.InverseLerp(highPitchThreshold, 1f, pitch01)
                            : 1f - Mathf.InverseLerp(0f, highPitchThreshold, pitch01);
-            Begin(r, r.scaleWithVoice ? Mathf.Lerp(0.8f, 1.4f, t) : 1f);
+            TryBegin(r, r.scaleWithVoice ? Mathf.Lerp(0.8f, 1.4f, t) : 1f);
         }
 
         // ---- State machine ------------------------------------------------------------
 
         void Update()
         {
+            UpdatePhases();   // fait avancer les phases de transition (intro / outro)
+            if (finRepas >= 0f && Time.time >= finRepas) Calmer();   // le délai du repas est écoulé
+            UpdateVersement();   // Joy-Con incliné + bambou droit -> blush
+
+            // État du souffle calculé en premier : utilisé aussi par le repli du cri de hauteur inconnue
+            if (detector != null && detector.IsBlowing) lastBlowTime = Time.unscaledTime;
+            bool blowHeld = Time.unscaledTime - lastBlowTime < returnDelay || Time.unscaledTime < testBlowUntil;
+
             if (pitchPending && Time.time - shoutTime > pitchWaitSeconds)
             {
                 pitchPending = false;
                 if (ifPitchUnknown != PitchFallback.Nothing)
                 {
                     Reaction r = Find(ifPitchUnknown == PitchFallback.High ? Trigger.ShoutHigh : Trigger.ShoutLow);
-                    if (r != null && (active == null || active.trigger != Trigger.WhileBlowing)) Begin(r, 1f);
+                    // Le repli ne remplace pas un souffle en cours ; il peut remplacer un souffle resté en haut
+                    if (r != null && (active == null || active.trigger != Trigger.WhileBlowing || !blowHeld)) TryBegin(r, 1f);
                 }
             }
 
-            if (detector != null && detector.IsBlowing) lastBlowTime = Time.unscaledTime;
-            bool blowHeld = Time.unscaledTime - lastBlowTime < returnDelay || Time.unscaledTime < testBlowUntil;
             Reaction blowReaction = Find(Trigger.WhileBlowing);
 
             if (blowReaction != null && blowHeld)
             {
-                if (active != blowReaction) Begin(blowReaction, 1f); // blowing wins over shout reactions
+                if (active != blowReaction) TryBegin(blowReaction, 1f); // blowing wins over shout reactions
+                // pas de relance du son : chaque son est joué une seule fois
             }
             else if (active != null && active.trigger == Trigger.WhileBlowing)
             {
-                End();
+                if (aPeur) StopSound(active);              // effrayé : on ne termine pas la réaction
+                else
+                {
+                    AnimationSouffle a = SouffleDe(active);
+                    if (a != null)
+                    {
+                        // Stay After Blow coché : il reste étendu jusqu'à ce qu'on verse
+                        if (!active.stayAfterBlow && a.EstTermine && a.SecondesDepuisLaFin >= active.delaiApresAnimation) End();
+                    }
+                    else if (!active.stayAfterBlow) End();  // comportement d'origine : retour à la marche
+                    else StopSound(active);                 // reste en haut, mais le son en boucle s'arrête
+                }
             }
 
-            if (active != null && active.trigger != Trigger.WhileBlowing &&
-                Time.time - activeStart >= active.duration)
+            // On transmet le souffle à l'animation pilotée
+            AnimationSouffle anim = SouffleDe(active);
+            if (anim != null && !InIntro && active.trigger == Trigger.WhileBlowing)
+            {
+                bool test = Time.unscaledTime < testBlowUntil;
+                bool souffle = test || (detector != null && detector.IsBlowing);
+                float force = test ? 1f : (detector != null ? detector.BlowIntensity : 0f);
+                anim.Actualiser(souffle, force);
+            }
+
+            if (!aPeur && active != null && !InIntro && active.trigger != Trigger.WhileBlowing &&
+                !(active.quandOnVerse && joyconIncline) &&   // le blush reste tant qu'on verse
+                Time.time - activeStart >= active.duration + active.delaiApresAnimation)
                 End();
+
+            // Les sons du souffle continuent seulement si on souffle encore
+            bool garderSons = blowHeld && active != null && active.trigger == Trigger.WhileBlowing;
+            FonduSonsSouffle(garderSons);
 
             UpdateWalk();
             ApplyMovement();
@@ -337,12 +443,14 @@ namespace OmpaLompa.Audio
 
             bool blowFrozen = Time.unscaledTime < lastBlowTime + freezeAfterBlowSeconds
                               || Time.unscaledTime < testBlowUntil;
-            bool canWalk = (active == null || walkWhileReacting) && !blowFrozen && Time.time >= pauseUntil;
+            bool canWalk = !aPeur && (active == null || walkWhileReacting) && !blowFrozen && Time.time >= pauseUntil
+                           && phaseList == null;   // pas de marche pendant une transition
             SetLegs(canWalk);
             if (!canWalk)
             {
                 lastPhase = -1f; stallTime = 0f;
-                walkStatus = active != null && !walkWhileReacting ? "Stopped: reaction '" + active.name + "'"
+                walkStatus = phaseList != null ? "Stopped: transition phase"
+                           : active != null && !walkWhileReacting ? "Stopped: reaction '" + active.name + "'"
                            : blowFrozen ? "Stopped: freeze after blow"
                            : "Stopped: turning around";
                 return;
@@ -405,34 +513,325 @@ namespace OmpaLompa.Audio
 
         void Begin(Reaction r, float scale)
         {
+            if (aPeur) return;   // effrayé : plus rien ne démarre
+            aPeur = r.faitPeur;
+            CancelPhases();   // une transition en cours (intro/outro) est coupée net
             if (active != null && active != r) EndVisual(active);
             active = r;
-            activeStart = Time.time;
             strengthScale = scale;
+
+            if (HasPhases(r.introPhases)) StartPhases(r, r.introPhases, true);   // d'abord l'intro...
+            else StartMain(r);                                                    // ...sinon directement la réaction
+        }
+
+        /// <summary>Démarre l'animation principale de la réaction (après son intro éventuelle).</summary>
+        void StartMain(Reaction r)
+        {
+            activeStart = Time.time;      // le mouvement et la durée comptent à partir d'ici
             SetVisual(r.animation);
+            AnimationSouffle a = SouffleDe(r);
+            if (a != null) a.Redemarrer();   // l'animation pilotée repart du début
+            if (r.faitPeur || r.quandOnVerse)
+            {
+                var vp = PlayerOf(r.animation);
+                if (vp != null) vp.Play();   // relance le clip, même s'il ne boucle pas
+            }
+            PlaySound(r);   // son de la réaction (AudioSource du quad)
+            if (r.trigger == Trigger.WhileBlowing) JouerSonsSouffle();   // en même temps que l'animation
+            if (r.son != null) sourceReactions.PlayOneShot(r.son);   // son choisi dans la réaction
+        }
+
+        /// <summary>Démarre la réaction seulement si le cooldown est écoulé. Retourne false si elle est ignorée.</summary>
+        bool TryBegin(Reaction r, float scale)
+        {
+            if (aPeur || Time.time < cooldownUntil) return false;
+            // Pendant qu'on verse, le blush n'est pas coupé par la voix (sauf par la peur)
+            if (joyconIncline && active != null && active.quandOnVerse && !r.faitPeur) return false;
+            // L'animation de souffle va jusqu'au bout : seule la peur peut la couper
+            AnimationSouffle enCours = SouffleDe(active);
+            if (enCours != null && !r.faitPeur &&
+                (active.stayAfterBlow || !enCours.EstTermine || enCours.SecondesDepuisLaFin < active.delaiApresAnimation)) return false;
+            Begin(r, scale);
+            return true;
         }
 
         void End()
         {
-            if (active != null) EndVisual(active);
+            if (active == null) { SetVisual(null); return; }
+
+            Reaction r = active;
+            bool cutDuringIntro = InIntro;   // fin demandée avant la fin de l'intro : on ne joue pas l'outro
+            EndVisual(r);
             active = null;
+            CancelPhases();
+
+            if (!cutDuringIntro && HasPhases(r.outroPhases))
+            {
+                // Le cooldown ne commence qu'à la fin de la dernière phase de sortie
+                StartPhases(r, r.outroPhases, false);
+                return;
+            }
+
             SetVisual(null);
+            cooldownUntil = Time.time + cooldownBetweenReactions;   // le cooldown commence à la fin de la réaction
+        }
+
+        // ---- Peur et nourriture -----------------------------------------------------------
+
+        /// <summary>Vrai tant que le personnage est effrayé.</summary>
+        public bool APeur => aPeur;
+
+        /// <summary>À appeler quand on donne de la nourriture : après le délai, le personnage revient à la normale.</summary>
+        [ContextMenu("Nourrir (test)")]
+        public void Nourrir()
+        {
+            if (!Application.isPlaying || !aPeur || finRepas >= 0f) return;   // un 2e appel ne relance pas le délai
+            finRepas = Time.time + DureeRepas();
+
+            if (animationNourriture != null)
+            {
+                SetVisual(animationNourriture);                // montre l'animation du repas, depuis son début
+                var vp = PlayerOf(animationNourriture);
+                if (vp != null) { vp.playbackSpeed = 1f; vp.Play(); }
+                PlaySound(animationNourriture);                // son du repas (AudioSource du quad)
+            }
+        }
+
+        float DureeRepas()
+        {
+            if (animationNourriture != null && dureeEgaleAuClip)
+            {
+                var vp = PlayerOf(animationNourriture);
+                if (vp != null && vp.isPrepared && vp.length > 0.01) return (float)vp.length;
+            }
+            return delaiNourriture;   // clip pas prêt, ou durée manuelle
+        }
+
+        void Calmer()
+        {
+            StopSound(animationNourriture);   // coupe le son du repas
+            finRepas = -1f;
+            aPeur = false;
+            pitchPending = false;
+            Reaction blush = ReactionVersement();
+            if (joyconIncline && blush != null) Begin(blush, 1f);   // on verse encore : il rougit
+            else End();
+        }
+
+        // ---- Versement (Joy-Con incliné) --------------------------------------------------
+
+        /// <summary>À appeler depuis JoyConController : true tant que le Joy-Con est incliné vers le bas.</summary>
+        public void SetJoyconIncline(bool incline) => joyconIncline = incline;
+
+        [ContextMenu("Joy-Con incliné (test marche/arrêt)")]
+        void TesterInclinaison() => joyconIncline = !joyconIncline;
+
+        Reaction ReactionVersement()
+        {
+            foreach (var r in reactions)
+                if (r != null && r.quandOnVerse) return r;
+            return null;
+        }
+
+        // Droit = effrayé (raide), ou animation de souffle arrivée à la fin
+        bool BambouDroit()
+        {
+            if (active == null || InIntro || active.quandOnVerse) return false;
+            if (aPeur) return true;
+            if (active.trigger != Trigger.WhileBlowing) return false;
+            AnimationSouffle a = SouffleDe(active);
+            return a == null || a.EstTermine;
+        }
+
+        // Regardé à chaque image : peu importe si on a incliné avant ou après le souffle
+        void UpdateVersement()
+        {
+            if (!joyconIncline)
+            {
+                if (active != null && active.quandOnVerse) End();   // Joy-Con relevé : retour à la marche
+                return;
+            }
+
+            if (!BambouDroit()) return;
+            if (aPeur) { Nourrir(); return; }          // d'abord le délai du repas, puis le blush (Calmer)
+            Reaction blush = ReactionVersement();
+            if (blush != null) Begin(blush, 1f);
+            else End();                                // pas de blush : retour direct à la marche
+        }
+
+        // ---- Phases de transition (intro / outro) ------------------------------------------
+
+        static bool HasPhases(Phase[] list)
+        {
+            if (list == null) return false;
+            foreach (var p in list) if (p != null && p.animation != null) return true;
+            return false;
+        }
+
+        static bool ValidPhase(Phase p) => p != null && p.animation != null;
+
+        void StartPhases(Reaction owner, Phase[] list, bool isIntro)
+        {
+            phaseList = list;
+            phaseOwner = owner;
+            phaseIsIntro = isIntro;
+            phaseIndex = -1;
+            NextPhase();
+        }
+
+        /// <summary>Passe à la prochaine phase valide ; à la fin de la liste, termine l'intro ou l'outro.</summary>
+        void NextPhase()
+        {
+            do { phaseIndex++; } while (phaseIndex < phaseList.Length && !ValidPhase(phaseList[phaseIndex]));
+
+            if (phaseIndex < phaseList.Length)
+            {
+                var p = phaseList[phaseIndex];
+                phaseStart = Time.time;
+                SetVisual(p.animation);   // montre le clip de la phase, relancé depuis son début
+                PlaySound(p.animation);
+                return;
+            }
+
+            // Plus de phases
+            Reaction owner = phaseOwner;
+            bool wasIntro = phaseIsIntro;
+            phaseList = null;
+            phaseOwner = null;
+
+            if (wasIntro) StartMain(owner);       // intro terminée : l'animation principale commence
+            else
+            {
+                SetVisual(null);                  // outro terminée : retour à la marche
+                cooldownUntil = Time.time + cooldownBetweenReactions;
+            }
+        }
+
+        void UpdatePhases()
+        {
+            if (phaseList == null) return;
+            if (Time.time - phaseStart >= PhaseLength(phaseList[phaseIndex])) NextPhase();
+        }
+
+        float PhaseLength(Phase p)
+        {
+            if (p.useClipLength)
+            {
+                var vp = PlayerOf(p.animation);
+                if (vp != null && vp.isPrepared && vp.length > 0.01)
+                    return (float)(vp.length / Mathf.Max(0.05f, vp.playbackSpeed));
+            }
+            return p.duration;   // clip pas encore prêt, ou durée manuelle
+        }
+
+        void CancelPhases()
+        {
+            if (phaseList == null) return;
+            if (phaseIndex >= 0 && phaseIndex < phaseList.Length && ValidPhase(phaseList[phaseIndex]))
+                StopSound(phaseList[phaseIndex].animation);   // coupe le son de la phase en cours
+            phaseList = null;
+            phaseOwner = null;
         }
 
         void EndVisual(Reaction r)
         {
             var vp = PlayerOf(r.animation);
             if (vp != null) vp.playbackSpeed = 1f;
+            StopSound(r);   // arrête le son (important pour celui en boucle du souffle)
+        }
+
+        // ---- Sons pendant le souffle ------------------------------------------------------
+
+        // Une source par son, pour pouvoir arrêter l'un sans l'autre
+        void CreerSonsSouffle()
+        {
+            sourceSoftWind = CreerSource(sonSoftWind);
+            sourceSouffle = CreerSource(sonSouffle);
+        }
+
+        AudioSource CreerSource(AudioClip clip)
+        {
+            if (clip == null) return null;
+            var src = gameObject.AddComponent<AudioSource>();
+            src.clip = clip;
+            src.loop = false;
+            src.playOnAwake = false;
+            src.spatialBlend = 0f;
+            return src;
+        }
+
+        // Appelée au moment où l'animation de souffle démarre
+        void JouerSonsSouffle()
+        {
+            if (Time.time < prochainSonSouffle) return;
+            prochainSonSouffle = Time.time + cooldownSonsSouffle;
+            if (jouerSoftWind) Jouer(sourceSoftWind, volumeSoftWind);
+            if (jouerSouffle) Jouer(sourceSouffle, volumeSouffle);
+        }
+
+        static void Jouer(AudioSource src, float volume)
+        {
+            if (src == null) return;
+            src.volume = volume;
+            src.Play();
+        }
+
+        void FonduSonsSouffle(bool garder)
+        {
+            Fondu(sourceSoftWind, garder, volumeSoftWind);
+            Fondu(sourceSouffle, garder, volumeSouffle);
+        }
+
+        // On arrête de souffler : le volume descend puis le son s'arrête.
+        // On reprend pendant le fondu : le volume remonte.
+        void Fondu(AudioSource src, bool garder, float volume)
+        {
+            if (src == null || !src.isPlaying) return;
+            float pas = Time.deltaTime / fadeOutSonsSouffle * Mathf.Max(0.01f, volume);
+            src.volume = Mathf.MoveTowards(src.volume, garder ? volume : 0f, pas);
+            if (!garder && src.volume <= 0f) src.Stop();
+        }
+
+        // ---- Sons -----------------------------------------------------------------------
+        // Chaque animation (quad) peut avoir son propre AudioSource, avec 'Play On Awake' décoché.
+        // Cocher 'Loop' uniquement sur le son du souffle.
+
+        static AudioSource AudioOf(Renderer r) => r != null ? r.GetComponent<AudioSource>() : null;
+
+        static void PlaySound(Reaction r) => PlaySound(r.animation);
+
+        static void PlaySound(Renderer anim)
+        {
+            var audio = AudioOf(anim);
+            if (audio != null && audio.clip != null) audio.Play();   // relance depuis le début
+        }
+
+        static void StopSound(Renderer anim)
+        {
+            var audio = AudioOf(anim);
+            if (audio != null && audio.isPlaying) audio.Stop();
+        }
+
+        static void StopSound(Reaction r) => StopSound(r.animation);
+
+        // Affiche 'rend' seulement s'il est l'animation demandée (le quad de marche est géré à part)
+        void ShowOnly(Renderer rend, Renderer anim)
+        {
+            if (rend == null || rend == walkQuad) return;
+            rend.enabled = rend == anim;
         }
 
         /// <summary>Shows 'anim' (null = the walk animation) and hides every other animation.</summary>
         void SetVisual(Renderer anim)
         {
             if (walkQuad != null) walkQuad.enabled = anim == null;
+            ShowOnly(animationNourriture, anim);   // l'animation du repas est cachée sauf pendant le repas
             foreach (var r in reactions)
             {
-                if (r == null || r.animation == null || r.animation == walkQuad) continue;
-                r.animation.enabled = r.animation == anim;
+                if (r == null) continue;
+                ShowOnly(r.animation, anim);
+                if (r.introPhases != null) foreach (var p in r.introPhases) if (p != null) ShowOnly(p.animation, anim);
+                if (r.outroPhases != null) foreach (var p in r.outroPhases) if (p != null) ShowOnly(p.animation, anim);
             }
             lastPhase = -1f;
             // Restart the shown animation from its first frame.
@@ -448,7 +847,7 @@ namespace OmpaLompa.Audio
             Vector3 scale = baseScale;
             float liftTarget = 0f;
 
-            if (active != null)
+            if (active != null && !InIntro)   // pendant l'intro, pas de mouvement de la réaction
             {
                 float elapsed = Time.time - activeStart;
                 bool loop = active.trigger == Trigger.WhileBlowing;
@@ -457,6 +856,16 @@ namespace OmpaLompa.Audio
 
                 float intensity = Time.unscaledTime < testBlowUntil ? 1f
                                   : (detector != null ? detector.BlowIntensity : 1f);
+
+                // Reste en haut après le souffle : on mémorise l'intensité tant qu'on souffle vraiment,
+                // puis on la garde quand le souffle s'arrête (sinon la hauteur retomberait à 0).
+                if (loop && active.stayAfterBlow)
+                {
+                    bool blowingReal = (detector != null && detector.IsBlowing) || Time.unscaledTime < testBlowUntil;
+                    if (blowingReal) lastBlowIntensity = intensity;
+                    else intensity = lastBlowIntensity;
+                }
+
                 float k = active.strength * (loop ? (active.scaleWithVoice ? intensity : 1f) : strengthScale);
 
                 if (loop && active.speedFollowsIntensity && detector != null)
@@ -496,11 +905,14 @@ namespace OmpaLompa.Audio
         Reaction Find(Trigger trigger)
         {
             foreach (var r in reactions)
-                if (r != null && r.trigger == trigger) return r;
+                if (r != null && !r.quandOnVerse && r.trigger == trigger) return r;
             return null;
         }
 
         static VideoPlayer PlayerOf(Renderer r) => r != null ? r.GetComponent<VideoPlayer>() : null;
+
+        static AnimationSouffle SouffleDe(Reaction r) =>
+            r != null && r.animation != null ? r.animation.GetComponent<AnimationSouffle>() : null;
 
         static float Shape(Reaction r, float u) =>
             (r.curve != null && r.curve.length > 0) ? r.curve.Evaluate(u) : Mathf.Sin(u * Mathf.PI);
@@ -615,6 +1027,12 @@ namespace OmpaLompa.Audio
                 vp.targetMaterialRenderer = renderer;
                 vp.targetMaterialProperty = "_MainTex";
 
+                // AudioSource prêt à recevoir le son de cette animation (ne démarre pas tout seul)
+                var src = quad.AddComponent<AudioSource>();
+                src.playOnAwake = false;
+                src.loop = false;
+                src.spatialBlend = 0f;
+
                 rends[i] = renderer;
             }
             AssetDatabase.SaveAssets();
@@ -624,7 +1042,7 @@ namespace OmpaLompa.Audio
             {
                 new Reaction { name = "Blow: branches", trigger = Trigger.WhileBlowing, animation = rends[1],
                                movement = Move.Lift, strength = 1.5f, duration = 1f,
-                               scaleWithVoice = true, speedFollowsIntensity = true },
+                               scaleWithVoice = true, speedFollowsIntensity = true, stayAfterBlow = true },
                 new Reaction { name = "High shout: jump", trigger = Trigger.ShoutHigh, animation = null,
                                movement = Move.Jump, strength = 1.5f, duration = 0.6f, scaleWithVoice = true },
                 new Reaction { name = "Low shout: blush", trigger = Trigger.ShoutLow, animation = rends[2],
