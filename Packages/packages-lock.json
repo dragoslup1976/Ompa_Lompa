@@ -18,6 +18,12 @@
       },
       "hash": "c4d29d00f6c36e937448b6b446dac90b3a314257"
     },
+    "com.unity.2d.sprite": {
+      "version": "1.0.0",
+      "depth": 0,
+      "source": "builtin",
+      "dependencies": {}
+    },
     "com.unity.inputsystem": {
       "version": "1.14.2",
       "depth": 1,
