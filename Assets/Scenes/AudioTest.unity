@@ -708,11 +708,11 @@ AudioSource:
   serializedVersion: 4
   OutputAudioMixerGroup: {fileID: 0}
   m_audioClip: {fileID: 0}
-  m_Resource: {fileID: 8300000, guid: 03750fd390fc348dab1061b15164b5db, type: 3}
-  m_PlayOnAwake: 0
+  m_Resource: {fileID: 8300000, guid: 5df6391d924e6694bb1ac7c81441aac5, type: 3}
+  m_PlayOnAwake: 1
   m_Volume: 0.188
   m_Pitch: 1
-  Loop: 0
+  Loop: 1
   Mute: 0
   Spatialize: 0
   SpatializePostEffects: 0
@@ -816,7 +816,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 481026408}
-  m_Enabled: 1
+  m_Enabled: 0
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 294486efb015e492286c1783fe76bc33, type: 3}
   m_Name: 
@@ -950,7 +950,7 @@ MonoBehaviour:
   liftRiseSeconds: 0.12
   liftFallSeconds: 0.6
   cooldownBetweenReactions: 1
-  sonSoftWind: {fileID: 8300000, guid: b7acb36abcdaf4f92a53fa97ad4a3966, type: 3}
+  sonSoftWind: {fileID: 8300000, guid: d840e2e5adb088a4f8580e2d3e689e93, type: 3}
   jouerSoftWind: 1
   volumeSoftWind: 1
   sonSouffle: {fileID: 8300000, guid: d9315d2f796a94be4a49494b4b056fd1, type: 3}
@@ -1841,7 +1841,7 @@ MonoBehaviour:
   liftRiseSeconds: 0.12
   liftFallSeconds: 0.6
   cooldownBetweenReactions: 1
-  sonSoftWind: {fileID: 8300000, guid: b7acb36abcdaf4f92a53fa97ad4a3966, type: 3}
+  sonSoftWind: {fileID: 8300000, guid: d840e2e5adb088a4f8580e2d3e689e93, type: 3}
   jouerSoftWind: 1
   volumeSoftWind: 1
   sonSouffle: {fileID: 8300000, guid: d9315d2f796a94be4a49494b4b056fd1, type: 3}
@@ -7753,7 +7753,7 @@ AudioSource:
   serializedVersion: 4
   OutputAudioMixerGroup: {fileID: 0}
   m_audioClip: {fileID: 0}
-  m_Resource: {fileID: 8300000, guid: dfd0e0ff3c9a641cea16ecb1ee4de554, type: 3}
+  m_Resource: {fileID: 8300000, guid: da64c3e436e29a448a0eeac627e37a2c, type: 3}
   m_PlayOnAwake: 0
   m_Volume: 1
   m_Pitch: 1
