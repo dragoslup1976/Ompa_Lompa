@@ -191,7 +191,7 @@ VideoPlayer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 120859783}
   m_Enabled: 1
-  m_VideoClip: {fileID: 32900000, guid: 27e50937f2f64474e9c5812aa07b9eba, type: 3}
+  m_VideoClip: {fileID: 32900000, guid: ba2a6b9cf02584b90be635969494b6dc, type: 3}
   m_TargetCameraAlpha: 1
   m_TargetCamera3DLayout: 0
   m_TargetCamera: {fileID: 0}
@@ -617,7 +617,7 @@ VideoPlayer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 473099477}
   m_Enabled: 1
-  m_VideoClip: {fileID: 32900000, guid: 6a81b262a79654a569d3e258e6640b60, type: 3}
+  m_VideoClip: {fileID: 32900000, guid: 3c9d51b9e9ecd4c30a6664c89766ee36, type: 3}
   m_TargetCameraAlpha: 1
   m_TargetCamera3DLayout: 0
   m_TargetCamera: {fileID: 0}
@@ -965,7 +965,7 @@ MonoBehaviour:
   walkSpeed: 0.2
   walkRange: 4
   turnPause: 0.1
-  randomTurns: 1
+  randomTurns: 0
   randomTurnInterval: {x: 1, y: 6}
   clipFacesRight: 1
   walkWhileReacting: 0
@@ -973,7 +973,7 @@ MonoBehaviour:
   syncStepsToAnimation: 1
   walkTempo: 0.5
   stepsPerLoop: 1
-  stepLength: 0.5
+  stepLength: 0.2
   stepSpeed:
     serializedVersion: 2
     m_Curve:
@@ -1809,7 +1809,7 @@ Transform:
   m_GameObject: {fileID: 1177370102}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -3.18, y: -2.04, z: 0}
+  m_LocalPosition: {x: 0, y: -2.04, z: 0}
   m_LocalScale: {x: 1.7, y: 1.7, z: 1.7}
   m_ConstrainProportionsScale: 1
   m_Children:
@@ -1857,13 +1857,13 @@ MonoBehaviour:
   walkRange: 4
   turnPause: 0.1
   randomTurns: 0
-  randomTurnInterval: {x: 3, y: 8}
+  randomTurnInterval: {x: 3, y: 9}
   clipFacesRight: 1
   walkWhileReacting: 0
   freezeAfterBlowSeconds: 1
   syncStepsToAnimation: 1
-  walkTempo: 0.5
-  stepsPerLoop: 2
+  walkTempo: 0.6
+  stepsPerLoop: 1
   stepLength: 0.1
   stepSpeed:
     serializedVersion: 2
@@ -7178,7 +7178,7 @@ VideoPlayer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1546856436}
   m_Enabled: 1
-  m_VideoClip: {fileID: 32900000, guid: 27e20ef0f6cdf42a69a1293210aea73f, type: 3}
+  m_VideoClip: {fileID: 32900000, guid: 98067b1906dab4ec7b9edd09a16f5b16, type: 3}
   m_TargetCameraAlpha: 1
   m_TargetCamera3DLayout: 0
   m_TargetCamera: {fileID: 0}
