@@ -1207,8 +1207,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: cec1a0ca5ee55e24986e0c5461c159bf, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  amplitude: 0.25
-  frequence: 0.05
+  amplitude: 0.5
+  frequence: 0.03
   vitesseRotation: 0
 --- !u!1 &931320472
 GameObject:

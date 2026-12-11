@@ -19,11 +19,11 @@ public class Flottaison : MonoBehaviour
 
     void Update()
     {
-        // Calcul de la nouvelle position Y grâce à la fonction Sinus
-        float nouveauY = positionDepart.y + Mathf.Sin(Time.time * frequence * Mathf.PI * 2f) * amplitude;
+        // Calcul de la nouvelle position X grâce à la fonction Sinus
+        float nouveauX = positionDepart.x + Mathf.Sin(Time.time * frequence * Mathf.PI * 2f) * amplitude;
         
         // Application de la nouvelle position
-        transform.position = new Vector3(transform.position.x, nouveauY, transform.position.z);
+        transform.position = new Vector3(nouveauX, transform.position.y, transform.position.z);
 
         // Rotation lente sur lui-même (optionnel)
         transform.Rotate(Vector3.up, vitesseRotation * Time.deltaTime, Space.World);
